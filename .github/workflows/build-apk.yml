@@ -8,6 +8,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Descomprimir proyecto
+        run: |
+          n=$(ls ./*.zip 2>/dev/null | wc -l)
+          if [ "$n" -ne 1 ]; then echo "ERROR: debe haber exactamente 1 archivo .zip en la raiz (hay $n)"; ls -la; exit 1; fi
+          for z in ./*.zip; do unzip -q -o "$z"; done
+      - name: Localizar proyecto
+        id: p
+        run: |
+          A=$(find . -maxdepth 3 -type d -name android -not -path './.git/*' | head -n 1)
+          if [ -z "$A" ]; then echo "ERROR: no hay carpeta android"; ls -R | head -50; exit 1; fi
+          echo "dir=$(dirname "$A")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
@@ -15,11 +26,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
       - name: Preparar web (three.js local)
-        run: bash tools/prepare-assets.sh
+        run: bash "${{ steps.p.outputs.dir }}/tools/prepare-assets.sh"
       - name: Compilar APK debug
-        run: gradle -p android assembleDebug --no-daemon
+        run: gradle -p "${{ steps.p.outputs.dir }}/android" assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: nocturne-render-studio-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-          
+          path: ${{ steps.p.outputs.dir }}/android/app/build/outputs/apk/debug/*.apk
